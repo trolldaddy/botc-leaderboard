@@ -1,5 +1,5 @@
 from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Text, UniqueConstraint
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import relationship, deferred
 from datetime import datetime
 from database import Base
 
@@ -92,6 +92,17 @@ class Match(Base):
     created_at = Column(DateTime, default=datetime.now)
     players = relationship("MatchPlayer", back_populates="match", cascade="all, delete-orphan")
     uploader = relationship("StorytellerAccount", back_populates="uploaded_matches")
+    replay_record = relationship("ReplayImport", back_populates="match", uselist=False, cascade="all, delete-orphan", lazy="selectin")
+
+class ReplayImport(Base):
+    __tablename__ = "replay_imports"
+    id = Column(Integer, primary_key=True)
+    match_id = Column(Integer, ForeignKey("matches.id"), nullable=False, unique=True, index=True)
+    source_key = Column(String(120), nullable=False, unique=True, index=True)
+    source_url = Column(Text, nullable=True)
+    record_json = deferred(Column(Text, nullable=False))
+    match = relationship("Match", back_populates="replay_record")
+
 
 class MatchPlayer(Base):
     __tablename__ = "match_players"

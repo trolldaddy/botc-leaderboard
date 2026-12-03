@@ -69,6 +69,17 @@ def ensure_runtime_schema(engine):
     }
 
     applied = 0
+    if "matches" in table_names and "replay_imports" not in table_names:
+        primary_key = "SERIAL PRIMARY KEY" if dialect == "postgresql" else "INTEGER PRIMARY KEY"
+        with engine.begin() as connection:
+            connection.execute(text(f"""CREATE TABLE IF NOT EXISTS replay_imports (
+                id {primary_key},
+                match_id INTEGER NOT NULL UNIQUE REFERENCES matches(id) ON DELETE CASCADE,
+                source_key VARCHAR(120) NOT NULL UNIQUE,
+                source_url TEXT,
+                record_json TEXT NOT NULL
+            )"""))
+        applied += 1
     for table, definitions in migrations.items():
         if table not in table_names:
             continue

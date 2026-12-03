@@ -32,7 +32,7 @@ def test_runtime_schema_is_idempotent_and_backfills_match_created_at():
         connection.execute(text("CREATE TABLE storyteller_accounts (id INTEGER PRIMARY KEY, last_login_at DATETIME)"))
         connection.execute(text("INSERT INTO storyteller_accounts (id, last_login_at) VALUES (1, '2026-08-12 09:00:00')"))
 
-    assert ensure_runtime_schema(engine) == 5
+    assert ensure_runtime_schema(engine) == 6
     assert ensure_runtime_schema(engine) == 0
     columns = {item["name"] for item in inspect(engine).get_columns("matches")}
     assert {"uploaded_by_id", "created_at"} <= columns

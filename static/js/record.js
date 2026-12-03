@@ -31,6 +31,10 @@ if (document.readyState === 'loading') {
 window.addEventListener('botc:role-catalog-ready', setupRoleDatalist);
 
 {
+    let replayImport = null;
+    window.getReplayImportState = () => replayImport;
+    window.setReplayImportState = value => { replayImport = value; window.renderReplayImportState?.(value); };
+    const survivedValue = value => value === "alive" ? true : value === "dead" ? false : null;
     let currentAuth = {
         authenticated: false,
         logged_in: false,
@@ -454,7 +458,7 @@ window.addEventListener('botc:role-catalog-ready', setupRoleDatalist);
             const numEl = row.querySelector('.row-index');
 
             if (numEl) {
-                numEl.innerText = index + 1;
+                numEl.innerText = row.dataset.seat || index + 1;
             } else {
                 const firstDiv = row.querySelector('div');
                 if (firstDiv) firstDiv.textContent = index + 1;
@@ -473,7 +477,9 @@ window.addEventListener('botc:role-catalog-ready', setupRoleDatalist);
 
         row.className = 'player-row grid grid-cols-2 sm:grid-cols-12 gap-2 p-3 sm:p-2 bg-slate-800/40 rounded-xl sm:rounded-lg border border-slate-700 sm:border-slate-800/50 items-center';
 
-        const alignment = data?.alignment || data?.team || getAlignmentByRole(data?.final_character || data?.initial_character);
+        const alignment = data?.unknownAllowed ? data.alignment || "" : data?.alignment || data?.team || getAlignmentByRole(data?.final_character || data?.initial_character);
+        const status = data?.unknownAllowed ? (typeof data.survived === "boolean" ? data.survived ? "alive" : "dead" : data.status || "") : data?.survived === false || data?.status === "dead" ? "dead" : "alive";
+        if (data?.seat_number || data?.seat) row.dataset.seat = String(data.seat_number || data.seat);
 
         row.innerHTML = `
             <div class="hidden sm:flex sm:col-span-1 justify-center items-center font-mono text-gold font-bold">
@@ -523,6 +529,7 @@ window.addEventListener('botc:role-catalog-ready', setupRoleDatalist);
                     oninput="saveDraft()"
                     onchange="saveDraft()"
                 >
+                    ${data?.unknownAllowed ? '<option value="">待確認陣營</option>' : ''}
                     <option value="good" ${alignment === 'good' ? 'selected' : ''}>善良</option>
                     <option value="evil" ${alignment === 'evil' ? 'selected' : ''}>邪惡</option>
                 </select>
@@ -535,8 +542,9 @@ window.addEventListener('botc:role-catalog-ready', setupRoleDatalist);
                     oninput="saveDraft()"
                     onchange="saveDraft()"
                 >
-                    <option value="alive" ${data?.survived !== false && data?.status !== 'dead' ? 'selected' : ''}>存活</option>
-                    <option value="dead" ${data?.survived === false || data?.status === 'dead' ? 'selected' : ''}>死亡</option>
+                    ${data?.unknownAllowed ? '<option value="">待確認生死</option>' : ''}
+                    <option value="alive" ${status === 'alive' ? 'selected' : ''}>存活</option>
+                    <option value="dead" ${status === 'dead' ? 'selected' : ''}>死亡</option>
                 </select>
             </div>
 
@@ -577,21 +585,23 @@ window.addEventListener('botc:role-catalog-ready', setupRoleDatalist);
             date: document.getElementById('match-date')?.value || '',
             location: document.getElementById('match-location')?.value || '',
             storyteller: document.getElementById('match-storyteller')?.value || '',
-            winner: document.getElementById('match-winner')?.value || 'good',
+            winner: document.getElementById('match-winner')?.value || '',
             log: document.getElementById('log-input')?.value || '',
             replay_log: document.getElementById('log-input')?.value || '',
+            replay_import: replayImport,
             parser_format: document.getElementById('log-parser-mode')?.value || 'auto',
             players: Array.from(document.querySelectorAll('.player-row')).map((row, index) => ({
-                seat_number: index + 1,
-                seat: index + 1,
+                seat_number: Number(row.dataset.seat) || index + 1,
+                seat: Number(row.dataset.seat) || index + 1,
                 name: row.querySelector('.p-name')?.value || '',
                 initial_character: row.querySelector('.p-initial')?.value || '',
                 initial_role: row.querySelector('.p-initial')?.value || '',
                 final_character: row.querySelector('.p-final')?.value || '',
                 final_role: row.querySelector('.p-final')?.value || '',
-                alignment: row.querySelector('.p-team')?.value || 'good',
-                status: row.querySelector('.p-status')?.value || 'alive',
-                survived: row.querySelector('.p-status')?.value === 'alive'
+                alignment: row.querySelector('.p-team')?.value || '',
+                status: row.querySelector('.p-status')?.value || '',
+                unknownAllowed: Boolean(replayImport),
+                survived: survivedValue(row.querySelector('.p-status')?.value)
             }))
         };
     };
@@ -601,7 +611,10 @@ window.addEventListener('botc:role-catalog-ready', setupRoleDatalist);
 
         if (!scriptEl) return;
 
-        localStorage.setItem('botc_record_draft', JSON.stringify(collectFormData()));
+        try { localStorage.setItem('botc_record_draft', JSON.stringify(collectFormData())); } catch {
+            const status = document.getElementById('save-status'); if (status) status.textContent = '本機空間不足，草稿未備份；請保留原始覆盤檔。';
+            return;
+        }
 
         const statusEl = document.getElementById('save-status');
 
@@ -611,6 +624,7 @@ window.addEventListener('botc:role-catalog-ready', setupRoleDatalist);
     };
 
     window.restoreDraft = (data) => {
+        window.setReplayImportState(data.replay_import || null);
         document.getElementById('match-script').value = data.script || '';
         document.getElementById('match-date').value = data.date || '';
 
@@ -622,7 +636,7 @@ window.addEventListener('botc:role-catalog-ready', setupRoleDatalist);
         }
 
         document.getElementById('match-storyteller').value = data.storyteller || '';
-        document.getElementById('match-winner').value = data.winner || 'good';
+        document.getElementById('match-winner').value = data.replay_import ? data.winner || '' : data.winner || 'good';
 
         const logInput = document.getElementById('log-input');
         if (logInput) {
@@ -635,8 +649,11 @@ window.addEventListener('botc:role-catalog-ready', setupRoleDatalist);
         renderPlayersFromData(data.players || []);
     };
 
-    window.clearForm = () => {
-        if (!confirm('確定清空目前表單？')) return;
+    window.clearForm = (skipConfirm = false) => {
+        if (!skipConfirm && !confirm('確定清空目前表單？')) return;
+        window.setReplayImportState(null);
+        const logInput = document.getElementById('log-input'); if (logInput) logInput.value = '';
+        const receipt = document.getElementById('replay-import-receipt'); if (receipt) receipt.hidden = true;
 
         localStorage.removeItem('botc_record_draft');
 
@@ -939,6 +956,7 @@ window.addEventListener('botc:role-catalog-ready', setupRoleDatalist);
             return;
         }
 
+        window.setReplayImportState(null);
         renderPlayersFromData(players);
         updateRowNumbers();
         saveDraft();
@@ -959,6 +977,12 @@ window.addEventListener('botc:role-catalog-ready', setupRoleDatalist);
             return;
         }
 
+        if (replayImport) {
+            if (!document.getElementById('replay-reviewed')?.checked) return alert('請先核對資料並勾選確認。');
+            if (replayImport.duplicate?.exists && (!replayImport.duplicate.can_update || !document.getElementById('replay-update-existing')?.checked)) return alert('這場已錄入，請確認更新原對局；不能重複新增。');
+            const missing = [...document.querySelectorAll('.player-row')].some(row => ['.p-name','.p-initial','.p-final','.p-team','.p-status'].some(selector => !row.querySelector(selector).value.trim()));
+            if (missing || !document.getElementById('match-winner').value) return alert('請補齊每位玩家的角色、陣營、生死與勝方。');
+        }
         const btn = document.getElementById('submit-btn');
 
         btn.disabled = true;
@@ -967,15 +991,16 @@ window.addEventListener('botc:role-catalog-ready', setupRoleDatalist);
         const payload = {
             script: document.getElementById('match-script').value,
             date: document.getElementById('match-date').value,
-            location: document.getElementById('match-location').value || '未知',
+            location: document.getElementById('match-location').value || (replayImport ? '' : '未知'),
             storyteller: document.getElementById('match-storyteller').value,
             winning_team: document.getElementById('match-winner').value,
             replay_log: document.getElementById('log-input').value,
             parser_format: document.getElementById('log-parser-mode')?.value || 'auto',
+            ...(replayImport ? {replay_record: replayImport.record, replay_source_url: replayImport.sourceURL || '', replay_reviewed: true, ...(replayImport.duplicate?.exists ? {replace_match_id: replayImport.duplicate.match_id, expected_import_version: replayImport.duplicate.version} : {})} : {}),
             players: Array.from(document.querySelectorAll('.player-row'))
                 .map((row, index) => ({
-                    seat_number: index + 1,
-                    seat: index + 1,
+                    seat_number: Number(row.dataset.seat) || index + 1,
+                    seat: Number(row.dataset.seat) || index + 1,
                     name: row.querySelector('.p-name').value.trim(),
                     initial_character: row.querySelector('.p-initial').value.trim(),
                     initial_role: row.querySelector('.p-initial').value.trim(),
@@ -983,7 +1008,7 @@ window.addEventListener('botc:role-catalog-ready', setupRoleDatalist);
                     final_role: row.querySelector('.p-final').value.trim(),
                     alignment: row.querySelector('.p-team').value,
                     status: row.querySelector('.p-status').value,
-                    survived: row.querySelector('.p-status').value === 'alive'
+                    survived: survivedValue(row.querySelector('.p-status').value)
                 }))
                 .filter(p => p.name !== '')
         };
@@ -999,13 +1024,19 @@ window.addEventListener('botc:role-catalog-ready', setupRoleDatalist);
             });
 
             if (resp.ok) {
-                alert('上傳成功！');
+                const result = await resp.json();
+                alert(result.updated ? '已更新原對局，未新增場數。' : '上傳成功！');
                 localStorage.removeItem('botc_record_draft');
-                clearForm();
+                clearForm(true);
+                if (result.replay_url) {
+                    const box = document.getElementById('replay-import-receipt'), link = document.getElementById('replay-result-link');
+                    link.href = result.replay_url; link.textContent = '開啟這場對局的完整覆盤網頁'; box.hidden = false;
+                }
                 loadRecentMatches();
             } else {
                 const err = await resp.json().catch(() => ({}));
-                alert('失敗: ' + (err.detail || '沒有上傳權限'));
+                alert('失敗: ' + (typeof err.detail === 'string' ? err.detail : err.detail?.message || '沒有上傳權限'));
+                if (resp.status === 409 && replayImport) document.getElementById('replay-recheck')?.click();
                 await refreshAuthState();
             }
         } catch (err) {

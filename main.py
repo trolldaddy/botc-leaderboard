@@ -216,6 +216,7 @@ def serialize_match(m: models.Match, include_players: bool = True):
         "storyteller": m.storyteller,
         "winning_team": m.winning_team,
         "replay_log": m.replay_log,
+        "replay_url": f"/matches/{m.id}/replay" if m.replay_record else None,
         "created_at": serialize_datetime(m.created_at),
         "uploaded_by": m.uploader.display_name if m.uploader else None,
         "uploaded_by_line_user_id": m.uploader.line_user_id if m.uploader else None,
