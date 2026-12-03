@@ -350,7 +350,6 @@ const findCatalogRole = (catalog, role) => {
 const App = () => {
   // 正式角色資料由百科共用的 RoleCatalog 提供；只有 API 尚未完成時才使用全站靜態 fallback。
   const [roleCatalog, setRoleCatalog] = useState(() => window.MASTER_ROLE_DB || []);
-  const [matchId, setMatchId] = useState(() => loadState('botc_matchId', crypto.randomUUID()));
   const [script, setScript] = useState(() => loadState('botc_script', [])); 
   const [players, setPlayers] = useState(() => loadState('botc_players', [])); 
   const [gamePhase, setGamePhase] = useState(() => loadState('botc_gamePhase', { type: 'Setup', number: 0 })); 
@@ -469,7 +468,6 @@ const App = () => {
   }, [gamePhase.type, players.length]);
 
   useEffect(() => {
-    saveState('botc_matchId', matchId);
     saveState('botc_script', script);
     saveState('botc_players', players);
     saveState('botc_gamePhase', gamePhase);
@@ -481,7 +479,7 @@ const App = () => {
     saveState('botc_customLocation', customLocation);
     saveState('botc_demonBluffs', demonBluffs);
     saveState('botc_storyteller', storyteller);
-  }, [matchId, script, players, gamePhase, logs, playerCount, scriptName, gameDate, gameLocation, customLocation, demonBluffs,storyteller]);
+  }, [script, players, gamePhase, logs, playerCount, scriptName, gameDate, gameLocation, customLocation, demonBluffs,storyteller]);
   // 🟢 最終更新：使用 ☠️ 與 ❤️ 作為生死標記
   const generatePlayerListText = () => {
     let text = "\n【最終玩家狀態快照】\n";
@@ -570,7 +568,6 @@ const App = () => {
     });
 
     if (gamePhase.type === 'Prep') {
-      setPlayers(prev => prev.map(p => ({...p, initialRole: p.hiddenRole || p.role?.name || ''})));
       setGamePhase({ type: 'Night', number: 1 });
     } else if (gamePhase.type === 'Night') {
       setGamePhase({ type: 'Day', number: gamePhase.number });
@@ -686,7 +683,6 @@ const App = () => {
       saveState('botc_logs', []);
       saveState('botc_demonBluffs', { r1: "", r2: "", r3: "", recorded: false });
 
-      setMatchId(crypto.randomUUID());
       setScriptName('未命名劇本');
       setGameDate(new Date().toISOString().split('T')[0]);
       setGameLocation('線上 (Discord)');
@@ -796,7 +792,7 @@ const App = () => {
   };
 
   const exportSaveData = () => {
-    const saveData = { matchId, storyteller, script, playerCount, players, gamePhase, logs, demonBluffs, scriptName, gameDate, gameLocation, customLocation };
+    const saveData = { script, playerCount, players, gamePhase, logs, demonBluffs, scriptName, gameDate, gameLocation, customLocation };
     const blob = new Blob([JSON.stringify(saveData)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -813,8 +809,6 @@ const App = () => {
       try {
         const data = JSON.parse(e.target.result);
         if (data.players && data.gamePhase) {
-          setMatchId(data.matchId || crypto.randomUUID());
-          setStoryteller(data.storyteller || '');
           setScript(data.script || []);
           setPlayerCount(data.playerCount || 8);
           setPlayers(data.players);

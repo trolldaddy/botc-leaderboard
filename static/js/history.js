@@ -10,7 +10,6 @@
 
     window.viewFullLog = (id) => {
         const match = allMatches.find(m => m.id === id);
-        if (match?.replay_url) { window.open(match.replay_url, '_blank', 'noopener'); return; }
         // 檢查是否有 replay_log 欄位
         if (!match || !match.replay_log) {
             alert("此對局尚未上傳詳細覆盤紀錄");

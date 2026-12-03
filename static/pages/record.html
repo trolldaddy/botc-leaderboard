@@ -40,13 +40,8 @@
         <!-- 1. 快速導入卡片 -->
         <div class="card import-card" style="margin-bottom: 1.5rem;">
             <div class="card-header">
-                <h3><i class="fa-solid fa-wand-magic-sparkles text-purple"></i> 快速導入覆盤</h3>
+                <h3><i class="fa-solid fa-wand-magic-sparkles text-purple"></i> 快速導入 (從覆盤紀錄器)</h3>
                 <span id="import-status" style="font-size: 0.8rem; color: var(--accent-gold);"></span>
-            </div>
-            <div class="replay-import-url-row" style="margin-top:1rem">
-                <label for="replay-import-url">覆盤分享網址（直播台／魔典）</label>
-                <div class="replay-import-url-controls"><input id="replay-import-url" class="form-control dark-input" type="url" placeholder="貼上完整覆盤分享網址"><button id="replay-import-url-button" class="btn btn-purple" type="button">讀取覆盤網址</button></div>
-                <p id="replay-import-status" role="status" class="replay-import-hint">可匯入直播台 HTML／JSON、覆盤紀錄器 JSON，或沿用文字解析。先預覽，不會直接寫入戰績。</p>
             </div>
             <div style="margin-top: 1rem;">
                 <textarea id="log-input" class="form-control dark-input" style="min-height: 100px;" placeholder="貼上覆盤文字紀錄..."></textarea>
@@ -63,21 +58,14 @@
                         <i class="fa-solid fa-bolt"></i> 立即解析並填充
                     </button>
                     <label class="btn btn-outline">
-                        <i class="fa-solid fa-file-import"></i> 匯入 HTML／JSON／TXT
-                        <input type="file" hidden accept=".html,.htm,.json,.txt" onchange="importFile(this)">
+                        <i class="fa-solid fa-file-import"></i> 匯入文字檔
+                        <input type="file" hidden accept=".txt" onchange="importFile(this)">
                     </label>
                 </div>
             </div>
         </div>
 
-        <section id="replay-import-receipt" class="card" hidden style="margin-bottom:1rem"><a id="replay-result-link" target="_blank" rel="noopener"></a></section>
         <form id="record-form">
-            <section id="replay-import-review" class="card" hidden style="margin-bottom:1rem">
-                <h3>覆盤資料核對</h3><p id="replay-applied-status" role="status"></p>
-                <div class="replay-import-actions"><button id="replay-recheck" type="button" class="btn btn-outline">檢查是否已錄入</button><button id="replay-role-suggestions" type="button" class="btn btn-outline">依角色帶入陣營建議</button></div>
-                <label id="replay-update-label" hidden class="replay-import-checkbox"><input type="checkbox" id="replay-update-existing"> 更新原對局，不新增場數</label>
-                <label class="replay-import-checkbox"><input type="checkbox" id="replay-reviewed"> 我已核對對局日期、玩家暱稱、初始／最終角色、最終陣營與生死</label>
-            </section>
             <!-- 2. 基礎資訊卡片：三欄式排版 -->
             <div class="card" style="margin-bottom: 1.5rem;">
                 <div class="card-header"><h3><i class="fa-solid fa-info-circle"></i> 對局基礎資訊</h3></div>
@@ -94,7 +82,7 @@
                     <div class="form-group">
                         <label>遊戲地點</label>
                         <select id="match-location" class="form-control dark-input" oninput="saveDraft()">
-                            <option value="">待確認地點</option><option value="拉普拉斯" selected>拉普拉斯</option>
+                            <option value="拉普拉斯">拉普拉斯</option>
                             <option value="線上">線上</option>
                             <option value="台北">台北</option>
                             <option value="新北">新北</option>
@@ -110,8 +98,8 @@
                 <div class="form-grid-3" style="margin-top: 1.2rem;">
                     <div class="form-group">
                         <label>獲勝陣營</label>
-                        <select id="match-winner" class="form-control dark-input" oninput="saveDraft()"><option value="">待確認勝方</option>
-                            <option value="good" selected>善良陣營 Good</option>
+                        <select id="match-winner" class="form-control dark-input" oninput="saveDraft()">
+                            <option value="good">善良陣營 Good</option>
                             <option value="evil">邪惡陣營 Evil</option>
                         </select>
                     </div>
@@ -311,16 +299,4 @@
 #log-parser-mode { width: auto; min-width: 220px; color-scheme: dark; }
 </style>
 
-<dialog id="replay-import-preview" aria-labelledby="replay-preview-title">
-    <div class="replay-preview-heading"><h2 id="replay-preview-title">覆盤預覽</h2><button id="replay-preview-close" type="button" class="btn btn-outline">取消</button></div>
-    <div class="replay-preview-body"><p id="replay-preview-summary"></p><ul id="replay-preview-warnings"></ul>
-    <div class="replay-preview-table"><table><thead><tr><th>座號</th><th>玩家</th><th>初始角色</th><th>最終角色</th><th>陣營</th><th>生死</th></tr></thead><tbody id="replay-preview-players"></tbody></table></div></div>
-    <div class="replay-preview-footer"><button id="replay-preview-apply" type="button" class="btn btn-purple">套用到表單，繼續核對</button></div>
-</dialog>
-<style>
-#replay-import-review[hidden],#replay-import-receipt[hidden],#replay-update-label[hidden]{display:none!important}.replay-import-url-controls,.replay-import-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.replay-import-url-controls input{flex:1;min-width:220px}.replay-import-hint{font-size:14px;color:var(--text-muted);margin-top:10px}.replay-import-checkbox{display:flex!important;align-items:flex-start;gap:9px;font-size:15px;margin-top:15px}.replay-import-checkbox input{width:18px;height:18px;flex:none;margin-top:4px}.replay-preview-heading,.replay-preview-footer{flex:none;padding:16px 20px;background:#1b2434}.replay-preview-heading{display:flex;justify-content:space-between;align-items:center;gap:15px}.replay-preview-heading h2{font-size:21px;margin:0}.replay-preview-body{padding:14px 20px;overflow:auto;min-height:0}.replay-preview-footer{border-top:1px solid #3a465b}.replay-preview-table{overflow:auto}.replay-preview-table table{width:100%;border-collapse:collapse;font-size:15px;white-space:nowrap}.replay-preview-table th,.replay-preview-table td{text-align:left;padding:9px;border-bottom:1px solid #394457}#replay-import-preview[open]{margin:auto;display:flex;flex-direction:column;width:min(1000px,94vw);max-height:88dvh;padding:0;border:1px solid #4e5b74;border-radius:12px;background:#111b2b;color:#e8edf7}#replay-import-preview::backdrop{background:#000a}#replay-preview-warnings{color:#e4c685;font-size:14px;padding-left:20px}#replay-import-review,#replay-import-receipt{padding:20px}#replay-import-receipt a{color:var(--accent-gold,#e4c685)}
-@media(max-width:600px){.replay-import-url-controls input{min-width:0;width:100%;flex-basis:100%}.replay-preview-body{padding:12px}.replay-preview-heading{padding:12px}}
-</style>
-<script src="/js/replay-record.js"></script>
 <script src="/js/record.js"></script>
-<script src="/js/replay-import-ui.js"></script>
